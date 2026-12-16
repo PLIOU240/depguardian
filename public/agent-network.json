@@ -1,0 +1,73 @@
+{
+  "schemaVersion": "1.0.0",
+  "networkId": "depguardian-live-exploit-verifier",
+  "name": "DepGuardian Live Exploit Verifier Network",
+  "description": "Browser-native 3-agent security network that scans package.json dependencies, executes harmless in-browser PoC reproductions, applies simulated patches, and re-verifies remediation.",
+  "runtime": {
+    "environment": "browser-sandbox",
+    "protocol": "in-memory-typed-message-bus",
+    "offlineCapable": true
+  },
+  "agents": [
+    {
+      "id": "scanner-agent",
+      "name": "Dependency Scanner Agent",
+      "role": "Parses package.json manifests and matches dependencies against known CVE advisories.",
+      "capabilities": ["parse-package-json", "cve-matching", "severity-triage"],
+      "inputs": {
+        "projectId": "string",
+        "packageJson": "object"
+      },
+      "outputs": {
+        "findings": "VulnerabilityFinding[]"
+      }
+    },
+    {
+      "id": "verifier-agent",
+      "name": "Sandbox Exploit Verifier Agent",
+      "role": "Executes harmless pure-JS PoC simulations (Prototype Pollution, ReDoS, Path Traversal, XSS) inside an isolated browser sandbox and produces pass/fail assertion evidence.",
+      "capabilities": ["poc-execution", "assertion-verification", "regression-recheck"],
+      "inputs": {
+        "finding": "VulnerabilityFinding",
+        "patched": "boolean"
+      },
+      "outputs": {
+        "evidence": "PocEvidence"
+      }
+    },
+    {
+      "id": "fixer-agent",
+      "name": "Remediation Fixer Agent",
+      "role": "Synthesizes dependency upgrade diffs and defensive code patches, applies simulated upgrades, and triggers Verifier re-execution.",
+      "capabilities": ["version-upgrade-diff", "patch-generation", "verify-loop-trigger"],
+      "inputs": {
+        "finding": "VulnerabilityFinding",
+        "evidence": "PocEvidence"
+      },
+      "outputs": {
+        "patchPlan": "PatchPlan",
+        "updatedDependencies": "Record<string, string>"
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": "scanner-agent",
+      "to": "verifier-agent",
+      "messageType": "VERIFY_REQUEST",
+      "description": "Hands off discovered CVE findings for live PoC reproduction."
+    },
+    {
+      "from": "verifier-agent",
+      "to": "fixer-agent",
+      "messageType": "FIX_REQUEST",
+      "description": "Sends confirmed exploit evidence to generate a targeted version upgrade and guard patch."
+    },
+    {
+      "from": "fixer-agent",
+      "to": "verifier-agent",
+      "messageType": "REVERIFY_REQUEST",
+      "description": "Triggers post-patch PoC re-execution to confirm remediation (Red -> Green)."
+    }
+  ]
+}
