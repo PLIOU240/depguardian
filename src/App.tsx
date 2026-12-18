@@ -12,16 +12,16 @@ export default function App() {
           <div>
             <h1>DepGuardian · Live Exploit Verifier</h1>
             <p className="muted">
-              Browser-native 3-Agent Network (Scanner → Verifier → Fixer → Re-Verify) · 100% Offline
+              Browser-native agent network (Scanner → Verifier → Fixer → Re-Verify) · Open Agentic Web
             </p>
           </div>
           <a
-            href="/agent-network.json"
+            href="./agent-manifest.json"
             target="_blank"
             rel="noreferrer"
             className="btn btn--sm"
           >
-            View agent-network.json ↗
+            View agent-manifest.json ↗
           </a>
         </header>
 

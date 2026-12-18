@@ -208,6 +208,116 @@ export function GuardianProvider({ children }: { children: React.ReactNode }): R
     dispatch({ type: 'CLEAR_MESSAGES' });
   }, []);
 
+  // Bridge for the Open Agentic Web runtime (public/site-actions.js): the
+  // assistant calls these same operations the page buttons use.
+  const stateRef = useRef(state);
+  stateRef.current = state;
+  useEffect(() => {
+    const page = {
+      getState: () => {
+        const s = stateRef.current;
+        const project =
+          SAMPLE_PROJECTS.find((p) => p.id === s.selectedProjectId) ?? SAMPLE_PROJECTS[0];
+        return {
+          projects: SAMPLE_PROJECTS.map((p) => ({
+            id: p.id,
+            name: p.name,
+            description: p.description,
+            dependencies: p.dependencies,
+          })),
+          currentProjectId: s.selectedProjectId,
+          currentProject: project.name,
+          dependencies: { ...s.dependencies },
+          scanned: s.scanned,
+          findings: s.findings.map((f) => ({
+            id: f.id,
+            pkg: f.pkg,
+            installedVersion: f.installedVersion,
+            fixedVersion: f.fixedVersion,
+            cve: f.cve,
+            severity: f.severity,
+            kind: f.kind,
+            title: f.title,
+            summary: f.summary,
+            status: f.status,
+            beforeEvidence: f.beforeEvidence,
+            afterEvidence: f.afterEvidence,
+            patchPlan: f.patchPlan,
+          })),
+          note: 'Sample projects only. Fixes are simulated in this page; nothing is installed or changed outside it.',
+        };
+      },
+      selectProject: (projectId: string) => {
+        const found = SAMPLE_PROJECTS.find((p) => p.id === projectId);
+        if (!found) return { ok: false, reason: `Unknown project id: ${projectId}`, field: 'projectId' };
+        dispatch({ type: 'SELECT_PROJECT', project: found });
+        return { ok: true, currentProjectId: found.id, dependencies: { ...found.dependencies } };
+      },
+      scanProject: () => {
+        const s = stateRef.current;
+        const project =
+          SAMPLE_PROJECTS.find((p) => p.id === s.selectedProjectId) ?? SAMPLE_PROJECTS[0];
+        const findings = runScannerAgent(project, s.dependencies, busRef.current);
+        dispatch({ type: 'SET_SCAN_RESULTS', findings });
+        return {
+          ok: true,
+          projectId: project.id,
+          findingCount: findings.length,
+          findings: findings.map((f) => ({
+            id: f.id, pkg: f.pkg, installedVersion: f.installedVersion,
+            fixedVersion: f.fixedVersion, cve: f.cve, severity: f.severity, title: f.title,
+          })),
+        };
+      },
+      verifyFinding: (findingId: string) => {
+        const s = stateRef.current;
+        let finding = s.findings.find((f) => f.id === findingId);
+        if (!finding) {
+          // Allow verifying straight after selecting: scan first, same as the UI flow.
+          const project =
+            SAMPLE_PROJECTS.find((p) => p.id === s.selectedProjectId) ?? SAMPLE_PROJECTS[0];
+          const findings = runScannerAgent(project, s.dependencies, busRef.current);
+          dispatch({ type: 'SET_SCAN_RESULTS', findings });
+          finding = findings.find((f) => f.id === findingId);
+        }
+        if (!finding) return { ok: false, reason: `Unknown finding id: ${findingId}. Scan first and use an id from the results.`, field: 'findingId' };
+        dispatch({ type: 'SELECT_FINDING', id: finding.id });
+        const evidence = runVerifierAgent(finding, false, busRef.current);
+        dispatch({ type: 'SET_BEFORE_EVIDENCE', findingId: finding.id, evidence });
+        return { ok: true, findingId: finding.id, cve: finding.cve, evidence };
+      },
+      checkFix: (findingId: string) => {
+        const s = stateRef.current;
+        const finding = s.findings.find((f) => f.id === findingId);
+        if (!finding) return { ok: false, reason: `Unknown finding id: ${findingId}. Scan first and use an id from the results.` };
+        if (finding.status === 'fixed') return { ok: false, reason: `${finding.pkg} is already fixed in this page.` };
+        return {
+          ok: true,
+          pkg: finding.pkg,
+          fromVersion: finding.installedVersion,
+          toVersion: finding.fixedVersion,
+          cve: finding.cve,
+        };
+      },
+      applyFixAndReverify: (findingId: string) => {
+        const s = stateRef.current;
+        const finding = s.findings.find((f) => f.id === findingId);
+        if (!finding) return { ok: false, reason: `Unknown finding id: ${findingId}. Scan first and use an id from the results.`, field: 'findingId' };
+        if (finding.status === 'fixed') return { ok: false, reason: `${finding.pkg} is already fixed in this page.`, field: 'findingId' };
+        dispatch({ type: 'SELECT_FINDING', id: finding.id });
+        if (!finding.beforeEvidence) {
+          const before = runVerifierAgent(finding, false, busRef.current);
+          dispatch({ type: 'SET_BEFORE_EVIDENCE', findingId: finding.id, evidence: before });
+        }
+        const { patchPlan, updatedDependencies } = runFixerAgent(finding, s.dependencies, busRef.current);
+        const afterEvidence = runVerifierAgent(finding, true, busRef.current);
+        dispatch({ type: 'SET_FIXED_RESULT', findingId: finding.id, patchPlan, afterEvidence, updatedDependencies });
+        return { ok: true, findingId: finding.id, patchPlan, afterEvidence, dependencies: updatedDependencies };
+      },
+    };
+    (window as unknown as { __depguardianPage?: typeof page }).__depguardianPage = page;
+  }, []);
+
   const value = useMemo<GuardianContextValue>(
     () => ({
       state,
