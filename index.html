@@ -4,10 +4,26 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>DepGuardian — Live Exploit Verifier (Agentic Web)</title>
-    <script type="module" crossorigin src="/depguardian/assets/index-DfiPTDD7.js"></script>
+    <link rel="agent-manifest" href="/depguardian/agent-manifest.json" />
+    <link rel="stylesheet" href="/depguardian/assistant.css" />
+    <script type="module" crossorigin src="/depguardian/assets/index-CIVPElUT.js"></script>
     <link rel="stylesheet" crossorigin href="/depguardian/assets/index-DVDW5TuT.css">
   </head>
   <body>
     <div id="root"></div>
+    <section id="assistant" class="assistant" aria-labelledby="assistant-heading">
+      <h2 id="assistant-heading">Ask DepGuardian</h2>
+      <p>Ask the assistant to scan a sample project, verify a finding, or apply a simulated fix.</p>
+      <p class="assistant-note">Your messages and this page's data go to the LLM provider you choose in the settings below. You confirm anything that cannot be undone before it happens.</p>
+      <p id="assistant-status" role="status">Connecting the assistant… If this message stays, the assistant could not load. You can still use the page directly.</p>
+      <div id="agent-app">
+        <div data-ns-slot="header"></div>
+        <div class="assistant-panels">
+          <div data-ns-slot="chat"></div>
+          <div data-ns-slot="agents"></div>
+        </div>
+        <div data-ns-slot="settings"></div>
+      </div>
+    </section>
   </body>
 </html>

@@ -1,0 +1,18 @@
+{
+  "exports": [
+    {
+      "aliases": [
+        "depguardian",
+        "depguardian_assistant"
+      ],
+      "front_man": "depguardian_assistant",
+      "network": "depguardian",
+      "url": "depguardian"
+    }
+  ],
+  "imports": [],
+  "link_updates": {
+    "mode": "browser-local"
+  },
+  "protocol": "nsdeploy-link/v1"
+}
